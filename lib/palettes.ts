@@ -19,6 +19,11 @@ export const PALETTES: Record<string, string[]> = {
     "#3B1F6E", "#6A5ACD", "#7B68EE", "#9370DB", "#8A2BE2",
     "#9400D3", "#BA55D3", "#DA70D6", "#EE82EE",
   ],
+  mixpanel: [
+    "#4F44E0", "#7B83EB", "#1DB0F6", "#00C2B3", "#36B37E",
+    "#F5A623", "#FF6C4E", "#E8384F", "#D64292", "#9C5FD0",
+    "#6554C0", "#3A86FF", "#00B8D9", "#57D9A3",
+  ],
   earth: [
     "#5D4037", "#6D4C41", "#795548", "#8D6E63", "#A1887F",
     "#4E342E", "#3E2723", "#D7CCC8", "#BCAAA4", "#8B4513",
