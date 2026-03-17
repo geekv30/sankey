@@ -3,11 +3,12 @@
 import { useState, useCallback } from "react";
 import { useTheme } from "next-themes";
 import SankeyChart from "@/components/SankeyChart";
-import ThemeToggle from "@/components/ThemeToggle";
 import Playground from "@/components/Playground";
+import ThemeToggle from "@/components/ThemeToggle";
 import { ChartConfig, DEFAULT_CONFIG, SankeyNode, SankeyLink } from "@/lib/types";
 import { createSampleNodes, SAMPLE_LINKS } from "@/lib/sampleData";
 import { PALETTES } from "@/lib/palettes";
+import { Separator } from "@/components/ui/separator";
 
 export default function Home() {
   const { resolvedTheme } = useTheme();
@@ -45,19 +46,25 @@ export default function Home() {
   }, []);
 
   return (
-    <div className="flex flex-col h-screen bg-white dark:bg-slate-950">
+    <div className="flex flex-col h-screen bg-background">
       {/* Header */}
-      <header className="flex items-center justify-between px-6 py-3 border-b border-slate-200 dark:border-slate-800">
-        <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
-          Sankey Playground
-        </h1>
+      <header className="flex items-center justify-between px-5 py-2.5 border-b">
+        <div className="flex items-center gap-3">
+          <h1 className="text-base font-semibold tracking-tight text-foreground">
+            Sankey Playground
+          </h1>
+          <Separator orientation="vertical" className="h-4" />
+          <span className="text-xs text-muted-foreground">
+            {nodes.length} nodes &middot; {links.length} links
+          </span>
+        </div>
         <ThemeToggle />
       </header>
 
       {/* Main */}
       <main className="flex flex-1 overflow-hidden">
         {/* Chart */}
-        <div className="flex-[65] p-4 bg-slate-50 dark:bg-slate-900">
+        <div className="flex-[65] p-3">
           <SankeyChart
             nodes={nodes}
             links={links}
@@ -67,7 +74,7 @@ export default function Home() {
         </div>
 
         {/* Playground panel */}
-        <div className="flex-[35] border-l border-slate-200 dark:border-slate-800 overflow-y-auto">
+        <div className="flex-[35] border-l overflow-y-auto">
           <Playground
             config={config}
             onConfigChange={handleConfigChange}
@@ -79,11 +86,6 @@ export default function Home() {
           />
         </div>
       </main>
-
-      {/* Footer */}
-      <footer className="px-6 py-2 text-center text-xs text-slate-400 dark:text-slate-600 border-t border-slate-200 dark:border-slate-800">
-        Built with Next.js & Apache ECharts
-      </footer>
     </div>
   );
 }

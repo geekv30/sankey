@@ -6,7 +6,10 @@
       "Bash(mv /tmp/_docs_backup docs)",
       "Bash(cp -r /tmp/sankey-scaffold/app /tmp/sankey-scaffold/public /tmp/sankey-scaffold/next.config.ts /tmp/sankey-scaffold/package.json /tmp/sankey-scaffold/tsconfig.json /tmp/sankey-scaffold/postcss.config.mjs /tmp/sankey-scaffold/eslint.config.mjs /Users/varunkelkar/Desktop/ai/sankey/)",
       "Bash(cp /tmp/sankey-scaffold/.gitignore /Users/varunkelkar/Desktop/ai/sankey/.gitignore)",
-      "Bash(npm install:*)"
+      "Bash(npm install:*)",
+      "WebFetch(domain:base-ui.com)",
+      "Bash(npm run:*)",
+      "Bash(ls components/*.tsx)"
     ]
   }
 }

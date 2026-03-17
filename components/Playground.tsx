@@ -26,16 +26,22 @@ export default function Playground({
 }: PlaygroundProps) {
   return (
     <Tabs defaultValue="visual" className="flex flex-col h-full">
-      <TabsList className="w-full shrink-0">
-        <TabsTrigger value="visual">Visual</TabsTrigger>
-        <TabsTrigger value="data">Data</TabsTrigger>
-      </TabsList>
+      <div className="px-3 pt-3">
+        <TabsList className="w-full">
+          <TabsTrigger value="visual" className="flex-1 text-xs">
+            Visual
+          </TabsTrigger>
+          <TabsTrigger value="data" className="flex-1 text-xs">
+            Data
+          </TabsTrigger>
+        </TabsList>
+      </div>
 
-      <TabsContent value="visual" className="flex-1 overflow-y-auto p-4">
+      <TabsContent value="visual" className="flex-1 overflow-y-auto px-3 pb-3 mt-0 pt-3">
         <VisualControls config={config} onChange={onConfigChange} />
       </TabsContent>
 
-      <TabsContent value="data" className="flex-1 overflow-y-auto p-4">
+      <TabsContent value="data" className="flex-1 overflow-y-auto px-3 pb-3 mt-0 pt-3">
         <DataEditor
           nodes={nodes}
           links={links}
