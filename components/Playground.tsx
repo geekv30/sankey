@@ -2,6 +2,7 @@
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import VisualControls from "@/components/panels/VisualControls";
+import DataEditor from "@/components/panels/DataEditor";
 import { ChartConfig, SankeyNode, SankeyLink } from "@/lib/types";
 
 interface PlaygroundProps {
@@ -17,6 +18,11 @@ interface PlaygroundProps {
 export default function Playground({
   config,
   onConfigChange,
+  nodes,
+  links,
+  onNodesChange,
+  onLinksChange,
+  onReset,
 }: PlaygroundProps) {
   return (
     <Tabs defaultValue="visual" className="flex flex-col h-full">
@@ -30,9 +36,13 @@ export default function Playground({
       </TabsContent>
 
       <TabsContent value="data" className="flex-1 overflow-y-auto p-4">
-        <p className="text-sm text-slate-500">
-          Data editor coming next...
-        </p>
+        <DataEditor
+          nodes={nodes}
+          links={links}
+          onNodesChange={onNodesChange}
+          onLinksChange={onLinksChange}
+          onReset={onReset}
+        />
       </TabsContent>
     </Tabs>
   );
