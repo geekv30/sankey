@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useTheme } from "next-themes";
 import SankeyChart from "@/components/SankeyChart";
 import ThemeToggle from "@/components/ThemeToggle";
+import Playground from "@/components/Playground";
 import { ChartConfig, DEFAULT_CONFIG, SankeyNode, SankeyLink } from "@/lib/types";
 import { createSampleNodes, SAMPLE_LINKS } from "@/lib/sampleData";
+import { PALETTES } from "@/lib/palettes";
 
 export default function Home() {
   const { resolvedTheme } = useTheme();
@@ -16,6 +18,31 @@ export default function Home() {
     createSampleNodes(DEFAULT_CONFIG.palette)
   );
   const [links, setLinks] = useState<SankeyLink[]>([...SAMPLE_LINKS]);
+
+  const handleConfigChange = useCallback(
+    (updates: Partial<ChartConfig>) => {
+      setConfig((prev) => {
+        const next = { ...prev, ...updates };
+        if (updates.palette && updates.palette !== prev.palette) {
+          const newColors = PALETTES[updates.palette] || PALETTES.amplitude;
+          setNodes((currentNodes) =>
+            currentNodes.map((n, i) => ({
+              ...n,
+              itemStyle: { color: newColors[i % newColors.length] },
+            }))
+          );
+        }
+        return next;
+      });
+    },
+    []
+  );
+
+  const handleReset = useCallback(() => {
+    setConfig(DEFAULT_CONFIG);
+    setNodes(createSampleNodes(DEFAULT_CONFIG.palette));
+    setLinks([...SAMPLE_LINKS]);
+  }, []);
 
   return (
     <div className="flex flex-col h-screen bg-white dark:bg-slate-950">
@@ -39,9 +66,17 @@ export default function Home() {
           />
         </div>
 
-        {/* Playground panel placeholder */}
-        <div className="flex-[35] border-l border-slate-200 dark:border-slate-800 p-4 overflow-y-auto">
-          <p className="text-sm text-slate-500">Playground controls coming next...</p>
+        {/* Playground panel */}
+        <div className="flex-[35] border-l border-slate-200 dark:border-slate-800 overflow-y-auto">
+          <Playground
+            config={config}
+            onConfigChange={handleConfigChange}
+            nodes={nodes}
+            links={links}
+            onNodesChange={setNodes}
+            onLinksChange={setLinks}
+            onReset={handleReset}
+          />
         </div>
       </main>
 
