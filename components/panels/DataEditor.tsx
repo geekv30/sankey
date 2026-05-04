@@ -5,8 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import {
   Popover,
   PopoverContent,
@@ -20,10 +18,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { SankeyNode, SankeyLink } from "@/lib/types";
+import { Plus, X, RotateCcw, ArrowRight } from "lucide-react";
 
 const QUICK_COLORS = [
-  "#6C5CE7", "#0984E3", "#00CEC9", "#55EFC4", "#FDCB6E",
-  "#E17055", "#D63031", "#E84393", "#FF006E", "#3A86FF",
+  "#0070F3", "#7928CA", "#FF0080", "#F5A623", "#50E3C2",
+  "#FF4D4D", "#A100FF", "#67D7F0", "#1DC9B7", "#0A0A0A",
 ];
 
 interface DataEditorProps {
@@ -34,6 +33,37 @@ interface DataEditorProps {
   onReset: () => void;
 }
 
+function Section({
+  title,
+  count,
+  children,
+}: {
+  title: string;
+  count?: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between px-0.5">
+        <Label className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80">
+          {title}
+        </Label>
+        {count !== undefined && (
+          <Badge
+            variant="secondary"
+            className="text-[10px] px-1.5 py-0 font-mono h-4"
+          >
+            {count}
+          </Badge>
+        )}
+      </div>
+      <div className="rounded-xl border bg-card p-3 flex flex-col gap-3">
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export default function DataEditor({
   nodes,
   links,
@@ -42,7 +72,7 @@ export default function DataEditor({
   onReset,
 }: DataEditorProps) {
   const [newNodeName, setNewNodeName] = useState("");
-  const [newNodeColor, setNewNodeColor] = useState("#6C5CE7");
+  const [newNodeColor, setNewNodeColor] = useState("#0070F3");
   const [editingNodeIndex, setEditingNodeIndex] = useState<number | null>(null);
   const [editingNodeName, setEditingNodeName] = useState("");
 
@@ -94,6 +124,14 @@ export default function DataEditor({
     setEditingNodeIndex(null);
   };
 
+  const handleUpdateNodeColor = (index: number, color: string) => {
+    onNodesChange(
+      nodes.map((n, i) =>
+        i === index ? { ...n, itemStyle: { ...n.itemStyle, color } } : n
+      )
+    );
+  };
+
   const handleAddLink = () => {
     if (!newLinkSource || !newLinkTarget || newLinkSource === newLinkTarget)
       return;
@@ -103,8 +141,6 @@ export default function DataEditor({
       ...links,
       { source: newLinkSource, target: newLinkTarget, value },
     ]);
-    setNewLinkSource("");
-    setNewLinkTarget("");
     setNewLinkValue("100");
   };
 
@@ -125,130 +161,144 @@ export default function DataEditor({
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      {/* Add Node */}
-      <Card>
-        <CardContent className="flex flex-col gap-3 p-3">
-          <Label className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-            Add Node
-          </Label>
-          <div className="flex gap-2 items-center">
-            <Input
-              placeholder="Node name"
-              value={newNodeName}
-              onChange={(e) => setNewNodeName(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleAddNode()}
-              className="flex-1 h-8 text-xs"
+    <div className="flex flex-col gap-5">
+      {/* Nodes section */}
+      <Section title="Nodes" count={nodes.length}>
+        {/* Add node row */}
+        <div className="flex gap-1.5 items-center">
+          <Popover>
+            <PopoverTrigger
+              className="size-8 rounded-md border border-input shrink-0 cursor-pointer transition-shadow hover:ring-2 hover:ring-ring/20"
+              style={{ backgroundColor: newNodeColor }}
+              aria-label="Pick color"
             />
-            <Popover>
-              <PopoverTrigger
-                className="size-8 rounded-md border border-input shrink-0 cursor-pointer"
-                style={{ backgroundColor: newNodeColor }}
-                aria-label="Pick color"
-              />
-              <PopoverContent className="w-auto p-3" align="end">
-                <div className="flex flex-col gap-2">
-                  <div className="grid grid-cols-5 gap-1.5">
-                    {QUICK_COLORS.map((color) => (
-                      <button
-                        key={color}
-                        className="size-6 rounded-md border border-input cursor-pointer hover:scale-110 transition-transform"
-                        style={{ backgroundColor: color }}
-                        onClick={() => setNewNodeColor(color)}
-                      />
-                    ))}
-                  </div>
-                  <Separator />
-                  <Input
-                    type="color"
-                    value={newNodeColor}
-                    onChange={(e) => setNewNodeColor(e.target.value)}
-                    className="h-8 w-full p-0.5 cursor-pointer"
-                  />
+            <PopoverContent className="w-auto p-3" align="start">
+              <div className="flex flex-col gap-2">
+                <div className="grid grid-cols-5 gap-1.5">
+                  {QUICK_COLORS.map((color) => (
+                    <button
+                      key={color}
+                      className="size-6 rounded-md border border-input cursor-pointer hover:scale-110 transition-transform"
+                      style={{ backgroundColor: color }}
+                      onClick={() => setNewNodeColor(color)}
+                    />
+                  ))}
                 </div>
-              </PopoverContent>
-            </Popover>
-            <Button onClick={handleAddNode} size="sm" className="h-8 text-xs px-3">
-              Add
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Node List */}
-      <Card>
-        <CardContent className="flex flex-col gap-2 p-3">
-          <div className="flex items-center justify-between">
-            <Label className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              Nodes
-            </Label>
-            <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
-              {nodes.length}
-            </Badge>
-          </div>
-          <div className="flex flex-col gap-0.5 max-h-52 overflow-y-auto -mx-1 px-1">
-            {nodes.map((node, index) => (
-              <div
-                key={`${node.name}-${index}`}
-                className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted/50 group"
-              >
-                <span
-                  className="inline-block size-2.5 shrink-0 rounded-full ring-1 ring-border"
-                  style={{ backgroundColor: node.itemStyle?.color }}
+                <div className="h-px bg-border/60" />
+                <Input
+                  type="color"
+                  value={newNodeColor}
+                  onChange={(e) => setNewNodeColor(e.target.value)}
+                  className="h-8 w-full p-0.5 cursor-pointer"
                 />
-                {editingNodeIndex === index ? (
-                  <Input
-                    value={editingNodeName}
-                    onChange={(e) => setEditingNodeName(e.target.value)}
-                    onBlur={() => handleRenameNode(index)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") handleRenameNode(index);
-                      if (e.key === "Escape") setEditingNodeIndex(null);
-                    }}
-                    className="h-6 flex-1 text-xs"
-                    autoFocus
-                  />
-                ) : (
-                  <button
-                    type="button"
-                    className="flex-1 truncate text-left text-xs text-foreground/80 hover:text-foreground"
-                    onClick={() => {
-                      setEditingNodeIndex(index);
-                      setEditingNodeName(node.name);
-                    }}
-                  >
-                    {node.name}
-                  </button>
-                )}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-5 opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive"
-                  onClick={() => handleDeleteNode(index)}
-                  aria-label={`Delete ${node.name}`}
-                >
-                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-                    <path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                  </svg>
-                </Button>
               </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+            </PopoverContent>
+          </Popover>
+          <Input
+            placeholder="Node name"
+            value={newNodeName}
+            onChange={(e) => setNewNodeName(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && handleAddNode()}
+            className="flex-1 h-8 text-xs"
+          />
+          <Button
+            onClick={handleAddNode}
+            size="sm"
+            variant="default"
+            className="h-8 px-2.5"
+            disabled={!newNodeName.trim()}
+          >
+            <Plus className="size-3.5" />
+          </Button>
+        </div>
 
-      {/* Add Link */}
-      <Card>
-        <CardContent className="flex flex-col gap-3 p-3">
-          <Label className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-            Add Link
-          </Label>
-          <div className="flex gap-2">
-            <Select
-              value={newLinkSource}
-              onValueChange={(value) => setNewLinkSource(value as string)}
-            >
-              <SelectTrigger className="flex-1 h-8 text-xs">
+        {/* Node list */}
+        {nodes.length > 0 && (
+          <>
+            <div className="h-px bg-border/60 -mx-1" />
+            <div className="flex flex-col gap-0.5 max-h-60 overflow-y-auto -mx-1.5 px-1.5 scrollable">
+              {nodes.map((node, index) => (
+                <div
+                  key={`${node.name}-${index}`}
+                  className="flex items-center gap-2 rounded-md px-1.5 py-1 hover:bg-muted/50 group transition-colors"
+                >
+                  <Popover>
+                    <PopoverTrigger
+                      className="size-3.5 shrink-0 rounded-full ring-1 ring-border cursor-pointer hover:scale-110 transition-transform"
+                      style={{ backgroundColor: node.itemStyle?.color }}
+                      aria-label={`Change color for ${node.name}`}
+                    />
+                    <PopoverContent className="w-auto p-3" align="start">
+                      <div className="flex flex-col gap-2">
+                        <div className="grid grid-cols-5 gap-1.5">
+                          {QUICK_COLORS.map((color) => (
+                            <button
+                              key={color}
+                              className="size-6 rounded-md border border-input cursor-pointer hover:scale-110 transition-transform"
+                              style={{ backgroundColor: color }}
+                              onClick={() => handleUpdateNodeColor(index, color)}
+                            />
+                          ))}
+                        </div>
+                        <div className="h-px bg-border/60" />
+                        <Input
+                          type="color"
+                          value={node.itemStyle?.color ?? "#0070F3"}
+                          onChange={(e) =>
+                            handleUpdateNodeColor(index, e.target.value)
+                          }
+                          className="h-8 w-full p-0.5 cursor-pointer"
+                        />
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+                  {editingNodeIndex === index ? (
+                    <Input
+                      value={editingNodeName}
+                      onChange={(e) => setEditingNodeName(e.target.value)}
+                      onBlur={() => handleRenameNode(index)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") handleRenameNode(index);
+                        if (e.key === "Escape") setEditingNodeIndex(null);
+                      }}
+                      className="h-6 flex-1 text-xs"
+                      autoFocus
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      className="flex-1 truncate text-left text-xs text-foreground/80 hover:text-foreground transition-colors"
+                      onClick={() => {
+                        setEditingNodeIndex(index);
+                        setEditingNodeName(node.name);
+                      }}
+                    >
+                      {node.name}
+                    </button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity"
+                    onClick={() => handleDeleteNode(index)}
+                    aria-label={`Delete ${node.name}`}
+                  >
+                    <X className="size-3" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </Section>
+
+      {/* Links section */}
+      <Section title="Links" count={links.length}>
+        {/* Add link */}
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center gap-1.5">
+            <Select value={newLinkSource} onValueChange={(v) => setNewLinkSource(v as string)}>
+              <SelectTrigger className="flex-1 h-8 text-xs min-w-0">
                 <SelectValue placeholder="Source" />
               </SelectTrigger>
               <SelectContent>
@@ -259,12 +309,9 @@ export default function DataEditor({
                 ))}
               </SelectContent>
             </Select>
-            <span className="text-muted-foreground text-xs self-center">→</span>
-            <Select
-              value={newLinkTarget}
-              onValueChange={(value) => setNewLinkTarget(value as string)}
-            >
-              <SelectTrigger className="flex-1 h-8 text-xs">
+            <ArrowRight className="size-3.5 text-muted-foreground/60 shrink-0" />
+            <Select value={newLinkTarget} onValueChange={(v) => setNewLinkTarget(v as string)}>
+              <SelectTrigger className="flex-1 h-8 text-xs min-w-0">
                 <SelectValue placeholder="Target" />
               </SelectTrigger>
               <SelectContent>
@@ -276,7 +323,7 @@ export default function DataEditor({
               </SelectContent>
             </Select>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-1.5">
             <Input
               type="number"
               placeholder="Value"
@@ -285,82 +332,82 @@ export default function DataEditor({
               onKeyDown={(e) => e.key === "Enter" && handleAddLink()}
               className="flex-1 h-8 text-xs"
             />
-            <Button onClick={handleAddLink} size="sm" className="h-8 text-xs px-3">
-              Add
+            <Button
+              onClick={handleAddLink}
+              size="sm"
+              className="h-8 px-2.5"
+              disabled={!newLinkSource || !newLinkTarget || newLinkSource === newLinkTarget}
+            >
+              <Plus className="size-3.5" />
             </Button>
           </div>
-        </CardContent>
-      </Card>
+        </div>
 
-      {/* Link List */}
-      <Card>
-        <CardContent className="flex flex-col gap-2 p-3">
-          <div className="flex items-center justify-between">
-            <Label className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              Links
-            </Label>
-            <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
-              {links.length}
-            </Badge>
-          </div>
-          <div className="flex flex-col gap-0.5 max-h-52 overflow-y-auto -mx-1 px-1">
-            {links.map((link, index) => (
-              <div
-                key={`${link.source}-${link.target}-${index}`}
-                className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted/50 group"
-              >
-                <span className="flex-1 truncate text-xs text-foreground/80">
-                  {link.source} → {link.target}
-                </span>
-                {editingLinkIndex === index ? (
-                  <Input
-                    type="number"
-                    value={editingLinkValue}
-                    onChange={(e) => setEditingLinkValue(e.target.value)}
-                    onBlur={() => handleEditLinkValue(index)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") handleEditLinkValue(index);
-                      if (e.key === "Escape") setEditingLinkIndex(null);
-                    }}
-                    className="h-6 w-20 text-xs"
-                    autoFocus
-                  />
-                ) : (
-                  <button
-                    type="button"
-                    className="text-[11px] tabular-nums font-mono text-muted-foreground hover:text-foreground"
-                    onClick={() => {
-                      setEditingLinkIndex(index);
-                      setEditingLinkValue(String(link.value));
-                    }}
-                  >
-                    {link.value.toLocaleString()}
-                  </button>
-                )}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-5 opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive"
-                  onClick={() => handleDeleteLink(index)}
-                  aria-label={`Delete link`}
+        {/* Link list */}
+        {links.length > 0 && (
+          <>
+            <div className="h-px bg-border/60 -mx-1" />
+            <div className="flex flex-col gap-0.5 max-h-60 overflow-y-auto -mx-1.5 px-1.5 scrollable">
+              {links.map((link, index) => (
+                <div
+                  key={`${link.source}-${link.target}-${index}`}
+                  className="flex items-center gap-2 rounded-md px-1.5 py-1 hover:bg-muted/50 group transition-colors"
                 >
-                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-                    <path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                  </svg>
-                </Button>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+                  <span className="flex-1 truncate text-xs text-foreground/80 flex items-center gap-1.5">
+                    <span className="truncate">{link.source}</span>
+                    <ArrowRight className="size-3 text-muted-foreground/50 shrink-0" />
+                    <span className="truncate">{link.target}</span>
+                  </span>
+                  {editingLinkIndex === index ? (
+                    <Input
+                      type="number"
+                      value={editingLinkValue}
+                      onChange={(e) => setEditingLinkValue(e.target.value)}
+                      onBlur={() => handleEditLinkValue(index)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") handleEditLinkValue(index);
+                        if (e.key === "Escape") setEditingLinkIndex(null);
+                      }}
+                      className="h-6 w-20 text-xs"
+                      autoFocus
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      className="text-[11px] tabular-nums font-mono text-muted-foreground hover:text-foreground transition-colors shrink-0"
+                      onClick={() => {
+                        setEditingLinkIndex(index);
+                        setEditingLinkValue(String(link.value));
+                      }}
+                    >
+                      {link.value.toLocaleString()}
+                    </button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity"
+                    onClick={() => handleDeleteLink(index)}
+                    aria-label="Delete link"
+                  >
+                    <X className="size-3" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </Section>
 
       {/* Reset */}
       <Button
         variant="outline"
         onClick={onReset}
-        className="w-full text-xs h-8"
+        size="sm"
+        className="w-full text-xs h-8 gap-1.5"
       >
-        Reset to Sample Data
+        <RotateCcw className="size-3.5" />
+        Reset to preset data
       </Button>
     </div>
   );
