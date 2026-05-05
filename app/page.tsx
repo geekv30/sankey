@@ -9,6 +9,7 @@ import ChartTypeSelector from "@/components/ChartTypeSelector";
 import PresetSelector from "@/components/PresetSelector";
 import StatsOverlay from "@/components/StatsOverlay";
 import HeaderActions from "@/components/HeaderActions";
+import QuickAddBar from "@/components/QuickAddBar";
 import { ChartConfig, ChartType, DEFAULT_CONFIG, SankeyNode, SankeyLink } from "@/lib/types";
 import { deriveNodesFromLinks, getPreset, PRESETS } from "@/lib/sampleData";
 import { PALETTES } from "@/lib/palettes";
@@ -71,6 +72,30 @@ export default function Home() {
     [links]
   );
 
+  const handleQuickAdd = useCallback(
+    (link: SankeyLink, newNodeNames: string[]) => {
+      if (newNodeNames.length > 0) {
+        const palette = PALETTES[config.palette] ?? PALETTES.vercel;
+        setNodes((prev) => {
+          const known = new Set(prev.map((n) => n.name));
+          const next = [...prev];
+          for (const name of newNodeNames) {
+            if (!known.has(name)) {
+              next.push({
+                name,
+                itemStyle: { color: palette[next.length % palette.length] },
+              });
+              known.add(name);
+            }
+          }
+          return next;
+        });
+      }
+      setLinks((prev) => [...prev, link]);
+    },
+    [config.palette]
+  );
+
   return (
     <div className="flex flex-col h-screen bg-background overflow-hidden">
       {/* Header */}
@@ -122,22 +147,21 @@ export default function Home() {
             {/* Subtle grid */}
             <div className="absolute inset-0 canvas-grid pointer-events-none opacity-60" />
 
-            {/* Top bar overlay */}
-            <div className="absolute top-3 left-3 right-3 z-10 flex items-start justify-between gap-3 pointer-events-none">
-              <div className="pointer-events-auto">
-                <StatsOverlay
-                  totalFlow={totalFlow}
-                  nodeCount={nodes.length}
-                  linkCount={links.length}
-                />
-              </div>
-              <div className="pointer-events-auto">
-                <ChartTypeSelector
-                  value={config.chartType}
-                  onChange={handleChartTypeChange}
-                />
-              </div>
-              <div className="w-[160px]" /> {/* spacer to balance left card */}
+            {/* Top-left stats */}
+            <div className="absolute top-3 left-3 z-10 pointer-events-auto">
+              <StatsOverlay
+                totalFlow={totalFlow}
+                nodeCount={nodes.length}
+                linkCount={links.length}
+              />
+            </div>
+
+            {/* Top-center chart-type pill */}
+            <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 pointer-events-auto">
+              <ChartTypeSelector
+                value={config.chartType}
+                onChange={handleChartTypeChange}
+              />
             </div>
 
             {/* Chart canvas */}
@@ -148,6 +172,11 @@ export default function Home() {
               config={config}
               isDark={isDark}
             />
+
+            {/* Bottom-center quick add */}
+            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 pointer-events-auto">
+              <QuickAddBar nodes={nodes} onAdd={handleQuickAdd} />
+            </div>
           </div>
         </div>
 

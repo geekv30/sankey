@@ -24,9 +24,20 @@ export interface SankeyChartHandle {
   exportPNG: () => void;
 }
 
-const MIN_ZOOM = 0.3;
-const MAX_ZOOM = 5;
-const ZOOM_STEP = 0.15;
+interface View {
+  zoom: number;
+  panX: number;
+  panY: number;
+}
+
+const INITIAL_VIEW: View = { zoom: 1, panX: 0, panY: 0 };
+const MIN_ZOOM = 0.4;
+const MAX_ZOOM = 6;
+const WHEEL_STEP = 0.0015;
+const BUTTON_STEP = 0.25;
+
+const clamp = (n: number, lo: number, hi: number) =>
+  Math.min(hi, Math.max(lo, n));
 
 const SankeyChart = forwardRef<SankeyChartHandle, SankeyChartProps>(
   function SankeyChart({ nodes, links, config, isDark }, ref) {
@@ -34,10 +45,14 @@ const SankeyChart = forwardRef<SankeyChartHandle, SankeyChartProps>(
     const containerRef = useRef<HTMLDivElement>(null);
     const instanceRef = useRef<ECharts | null>(null);
 
-    const [zoom, setZoom] = useState(1);
-    const [pan, setPan] = useState({ x: 0, y: 0 });
-    const isPanning = useRef(false);
-    const lastMouse = useRef({ x: 0, y: 0 });
+    const [view, setView] = useState<View>(INITIAL_VIEW);
+    const [isDragging, setIsDragging] = useState(false);
+    const dragState = useRef({
+      active: false,
+      startX: 0,
+      startY: 0,
+      startPan: { x: 0, y: 0 },
+    });
 
     const isEmpty = links.length === 0;
 
@@ -62,11 +77,10 @@ const SankeyChart = forwardRef<SankeyChartHandle, SankeyChartProps>(
 
     // Reset zoom/pan when chart type changes
     useEffect(() => {
-      setZoom(1);
-      setPan({ x: 0, y: 0 });
+      setView(INITIAL_VIEW);
     }, [config.chartType]);
 
-    // Initialize ECharts
+    // Initialize ECharts with SVG renderer (crisp at any CSS scale)
     useEffect(() => {
       let chart: ECharts | null = null;
       let cancelled = false;
@@ -74,18 +88,12 @@ const SankeyChart = forwardRef<SankeyChartHandle, SankeyChartProps>(
       async function init() {
         const echarts = await import("echarts");
         if (cancelled || !chartRef.current) return;
-
-        chart = echarts.init(chartRef.current, undefined, {
-          renderer: "canvas",
-        });
+        chart = echarts.init(chartRef.current, undefined, { renderer: "svg" });
         instanceRef.current = chart;
-
-        const option = buildChartOption(nodes, links, config, isDark);
-        chart.setOption(option);
+        chart.setOption(buildChartOption(nodes, links, config, isDark));
       }
 
       init();
-
       return () => {
         cancelled = true;
         chart?.dispose();
@@ -94,19 +102,19 @@ const SankeyChart = forwardRef<SankeyChartHandle, SankeyChartProps>(
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // Update chart on prop changes
+    // Update on prop changes
     useEffect(() => {
       if (!instanceRef.current) return;
-      const option = buildChartOption(nodes, links, config, isDark);
-      instanceRef.current.setOption(option, true);
+      instanceRef.current.setOption(
+        buildChartOption(nodes, links, config, isDark),
+        true
+      );
     }, [nodes, links, config, isDark]);
 
-    // Handle resize via ResizeObserver
+    // Resize via ResizeObserver
     useEffect(() => {
       if (!chartRef.current) return;
-      const observer = new ResizeObserver(() => {
-        instanceRef.current?.resize();
-      });
+      const observer = new ResizeObserver(() => instanceRef.current?.resize());
       observer.observe(chartRef.current);
       const onWindowResize = () => instanceRef.current?.resize();
       window.addEventListener("resize", onWindowResize);
@@ -116,72 +124,128 @@ const SankeyChart = forwardRef<SankeyChartHandle, SankeyChartProps>(
       };
     }, []);
 
-    const handleWheel = useCallback((e: React.WheelEvent) => {
-      if (!e.ctrlKey && !e.metaKey) return;
-      e.preventDefault();
-      const delta = e.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP;
-      setZoom((prev) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, prev + delta)));
-    }, []);
+    /**
+     * Zoom toward a screen point. Single state update — pan is computed
+     * relative to the *previous* zoom in the same updater so rapid wheel
+     * bursts compose correctly.
+     */
+    const zoomAt = useCallback(
+      (clientX: number, clientY: number, deltaScale: number) => {
+        const container = containerRef.current;
+        if (!container) return;
+        const rect = container.getBoundingClientRect();
+        const cx = clientX - rect.left - rect.width / 2;
+        const cy = clientY - rect.top - rect.height / 2;
+        setView((prev) => {
+          const next = clamp(prev.zoom + deltaScale, MIN_ZOOM, MAX_ZOOM);
+          if (next === prev.zoom) return prev;
+          const ratio = next / prev.zoom;
+          return {
+            zoom: next,
+            panX: cx - (cx - prev.panX) * ratio,
+            panY: cy - (cy - prev.panY) * ratio,
+          };
+        });
+      },
+      []
+    );
 
-    const handleMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-      // Only pan when zoomed in or holding space — let ECharts handle interactions otherwise
-      if (e.button !== 0 || zoom === 1) return;
-      isPanning.current = true;
-      lastMouse.current = { x: e.clientX, y: e.clientY };
-      e.currentTarget.style.cursor = "grabbing";
-    }, [zoom]);
+    /**
+     * Native non-passive wheel listener so we can preventDefault and stop
+     * the page from scrolling underneath us. React's onWheel is registered
+     * passively in modern browsers, which is why we attach here directly.
+     */
+    useEffect(() => {
+      const el = containerRef.current;
+      if (!el) return;
+      const onWheel = (e: WheelEvent) => {
+        // Trackpad pinch arrives as wheel + ctrlKey on macOS; modifier-scroll
+        // is the explicit zoom gesture on a regular mouse.
+        const wantsZoom = e.ctrlKey || e.metaKey;
+        if (!wantsZoom) return;
+        e.preventDefault();
+        zoomAt(e.clientX, e.clientY, -e.deltaY * WHEEL_STEP);
+      };
+      el.addEventListener("wheel", onWheel, { passive: false });
+      return () => el.removeEventListener("wheel", onWheel);
+    }, [zoomAt]);
 
-    const handleMouseMove = useCallback((e: React.MouseEvent) => {
-      if (!isPanning.current) return;
-      const dx = e.clientX - lastMouse.current.x;
-      const dy = e.clientY - lastMouse.current.y;
-      lastMouse.current = { x: e.clientX, y: e.clientY };
-      setPan((prev) => ({ x: prev.x + dx, y: prev.y + dy }));
-    }, []);
+    const handleMouseDown = useCallback(
+      (e: React.MouseEvent<HTMLDivElement>) => {
+        if (e.button !== 0) return;
+        if (view.zoom <= 1.001) return;
+        dragState.current = {
+          active: true,
+          startX: e.clientX,
+          startY: e.clientY,
+          startPan: { x: view.panX, y: view.panY },
+        };
+        setIsDragging(true);
+      },
+      [view.zoom, view.panX, view.panY]
+    );
 
-    const handleMouseUp = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-      isPanning.current = false;
-      e.currentTarget.style.cursor = zoom > 1 ? "grab" : "default";
-    }, [zoom]);
-
-    const handleMouseLeave = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-      isPanning.current = false;
-      e.currentTarget.style.cursor = zoom > 1 ? "grab" : "default";
-    }, [zoom]);
+    useEffect(() => {
+      if (!isDragging) return;
+      const onMove = (e: MouseEvent) => {
+        if (!dragState.current.active) return;
+        const dx = e.clientX - dragState.current.startX;
+        const dy = e.clientY - dragState.current.startY;
+        setView((prev) => ({
+          ...prev,
+          panX: dragState.current.startPan.x + dx,
+          panY: dragState.current.startPan.y + dy,
+        }));
+      };
+      const onUp = () => {
+        dragState.current.active = false;
+        setIsDragging(false);
+      };
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onUp);
+      return () => {
+        window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("mouseup", onUp);
+      };
+    }, [isDragging]);
 
     const handleZoomIn = useCallback(() => {
-      setZoom((prev) => Math.min(MAX_ZOOM, prev + ZOOM_STEP * 2));
-    }, []);
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, BUTTON_STEP);
+    }, [zoomAt]);
 
     const handleZoomOut = useCallback(() => {
-      setZoom((prev) => Math.max(MIN_ZOOM, prev - ZOOM_STEP * 2));
-    }, []);
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, -BUTTON_STEP);
+    }, [zoomAt]);
 
-    const handleReset = useCallback(() => {
-      setZoom(1);
-      setPan({ x: 0, y: 0 });
-    }, []);
+    const handleReset = useCallback(() => setView(INITIAL_VIEW), []);
 
-    const zoomPercent = Math.round(zoom * 100);
+    const zoomPercent = Math.round(view.zoom * 100);
+    const cursor = isDragging
+      ? "grabbing"
+      : view.zoom > 1.001
+        ? "grab"
+        : "default";
 
     return (
       <div className="relative w-full h-full min-h-[500px] overflow-hidden">
         <div
           ref={containerRef}
-          className="w-full h-full"
-          style={{ cursor: zoom > 1 ? "grab" : "default" }}
-          onWheel={handleWheel}
+          className="w-full h-full overflow-hidden"
+          style={{ cursor }}
           onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
-          onMouseLeave={handleMouseLeave}
         >
           <div
             className="w-full h-full origin-center"
             style={{
-              transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-              willChange: "transform",
-              transition: isPanning.current ? "none" : "transform 80ms ease-out",
+              transform: `translate3d(${view.panX}px, ${view.panY}px, 0) scale(${view.zoom})`,
+              willChange: isDragging ? "transform" : "auto",
+              transition: isDragging
+                ? "none"
+                : "transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1)",
             }}
           >
             <div
@@ -204,7 +268,7 @@ const SankeyChart = forwardRef<SankeyChartHandle, SankeyChartProps>(
               <div className="flex flex-col gap-1">
                 <p className="text-sm font-medium text-foreground">No data yet</p>
                 <p className="text-xs text-muted-foreground">
-                  Add links in the Data tab or pick a preset to get started.
+                  Add a link below or pick a preset from the header.
                 </p>
               </div>
             </div>
@@ -212,10 +276,11 @@ const SankeyChart = forwardRef<SankeyChartHandle, SankeyChartProps>(
         )}
 
         {/* Zoom controls */}
-        <div className="absolute bottom-3 right-3 flex items-center gap-0.5 bg-card/90 backdrop-blur-md border rounded-lg p-1 shadow-sm">
+        <div className="absolute bottom-3 right-3 flex items-center gap-0.5 bg-card/90 backdrop-blur-md border rounded-lg p-1 shadow-sm z-10">
           <button
             onClick={handleZoomOut}
-            className="size-7 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+            disabled={view.zoom <= MIN_ZOOM + 0.001}
+            className="size-7 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             aria-label="Zoom out"
           >
             <Minus className="size-3.5" />
@@ -231,7 +296,8 @@ const SankeyChart = forwardRef<SankeyChartHandle, SankeyChartProps>(
 
           <button
             onClick={handleZoomIn}
-            className="size-7 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+            disabled={view.zoom >= MAX_ZOOM - 0.001}
+            className="size-7 flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             aria-label="Zoom in"
           >
             <Plus className="size-3.5" />
@@ -247,7 +313,6 @@ const SankeyChart = forwardRef<SankeyChartHandle, SankeyChartProps>(
             <Maximize2 className="size-3.5" />
           </button>
         </div>
-
       </div>
     );
   }
